@@ -6,7 +6,7 @@
 
 > 插件照常加载，但**按工作区**把它不该占的提示词前缀摘掉——工具 schema 与提示词段都不再进模型上下文。
 
-[![version](https://img.shields.io/github/v/tag/M1r0er/dsh-workspace-gate?label=version&color=blue)](https://github.com/M1r0er/dsh-workspace-gate/tags)
+[![version](https://img.shields.io/github/v/tag/Anicomig/dsh-workspace-gate?label=version&color=blue)](https://github.com/Anicomig/dsh-workspace-gate/tags)
 [![npm](https://img.shields.io/npm/v/dsh-workspace-gate?label=npm&color=cb3837)](https://www.npmjs.com/package/dsh-workspace-gate)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![dsh-plugin](https://img.shields.io/badge/topic-dsh--plugin-6f42c1)](https://github.com/topics/dsh-plugin)
@@ -16,6 +16,12 @@
 它让"要不要让模型看见某个插件"从**全局**下沉到**工作区**：插件依然全部加载、功能随时可用，
 但在你指定的目录下，它的工具 JSON schema 和系统提示词段不再出现在每一次请求里。
 省下的是每轮请求的输入 token，而不是插件的加载开销。
+
+> **本仓库是 [M1r0er/dsh-workspace-gate](https://github.com/M1r0er/dsh-workspace-gate) 的 fork。**
+> 上游维护者只接受 PR，不接受直接推；**版本与 Release 只发在 fork**
+> （[Anicomig/dsh-workspace-gate](https://github.com/Anicomig/dsh-workspace-gate)）。
+> fork 已发布 v0.2.0（引入三态策略）；**npm 上的最新仍是上游的 0.1.1，不含策略功能**——
+> 要用 mode 功能请按下面「安装」从 GitHub 装。
 
 ---
 
@@ -66,6 +72,8 @@ DSH 自带的插件管理只有 **全局** 开关：一个插件要么对所有�
 
 - **工作区级收窄**：配置单位是目录，子目录自动继承最近祖先（给 `D:\Projects` 配一次，
   `D:\Projects\api` 就继承）。
+- **三态策略**：每个目录可以「跟随全局 / 全部启用 / 自定义」，全局也有自己的默认策略。
+  切换策略**不会清空**已保存的勾选——`mode` 决定行为，`hidden` 只是数据。
 - **只减不加**：用的是 DSH 最弱的收窄原语 `ctx.tools.restrict()`，它只能移除，不会新增能力。
 - **两类可见面都管**：工具 schema + 系统提示词段（后者用"同名空文本段遮蔽"实现）。
 - **按来源分档**：靠 bundle 的 `availability` 判断"随 dsh 安装"还是"用户自装"，
@@ -73,7 +81,7 @@ DSH 自带的插件管理只有 **全局** 开关：一个插件要么对所有�
 - **归属可手工矫正**：每个工具/段右侧有归属下拉，可以把未归属的项并入已有分组或新建分组。
 - **模型可调**：`workspace_gate` 工具支持 `status` / `list` / `set` / `mode` / `global` / `diagnose`。
 - **可控的噪声**：不写 DOM、不加载宿主客户端包、颜色只用 `--dsw-alias-*` 主题 token。
-- **可测试**：核心逻辑抽在 `lib/policy.mjs`，24 条单测，不启动 DSH 也能跑。
+- **可测试**：核心逻辑抽在 `lib/policy.mjs`，90 个用例，不启动 DSH 也能跑。
 
 ## 界面
 
@@ -82,8 +90,9 @@ DSH 自带的插件管理只有 **全局** 开关：一个插件要么对所有�
 ```
 插件照常加载；勾掉的插件，它的工具与提示词段不再进入这个目录的请求。
 存储: ~/.dsh/data/workspace-gate.json                        [重新扫描]
-工作区  (default-workspace)  (my-project ●)  (+ 添加目录)
-C:\work\my-project  · 跟随全局 · 已关 1 组 · 共 9 组
+工作区  (全局配置)  (default-workspace)  (my-project ●)  (+ 添加目录)
+C:\work\my-project  · 自定义 1 组 · 已关 1 组 · 共 9 组
+策略  ● 跟随全局   ○ 全部启用   ● 自定义
 插件组                                                    [筛选…]
 › 第三方  2                                    ≈ 2.7k
    [网] web-search-free   [9 工具][1 段]        ≈2.7k   ›  ●
@@ -95,16 +104,33 @@ C:\work\my-project  · 跟随全局 · 已关 1 组 · 共 9 组
 
 - 行尾开关 = 这一组在这个目录下是否可见；
 - `›` 展开后可以只勾单个工具/段，右侧下拉可以改它的归属；
-- 顶部显示当前目录、是否已单独配置、关了几组、大概省多少 token/轮。
+- 「全局配置」是工作区列表的第一项，点进去设置全局默认策略；
+- 策略行三选一（全局只有「全部启用 / 自定义」两选一）；**不是「自定义」时勾选会置灰**，
+  但已保存的清单原样保留，切回来继续用；
+- 顶部显示当前目录、当前策略、关了几组、大概省多少 token/轮。
 
 ## 安装
 
 本插件是标准 DSH bundle（`package.json` 里声明 `dsh.bundle.patch`）。
 三种装法，**推荐顺序从上往下**；装好后都会在插件管理页出现「工作区插件门控」这一行。
 
-> **已发布到 npm**：[`dsh-workspace-gate@0.1.1`](https://www.npmjs.com/package/dsh-workspace-gate)。
-> 能访问 npm 的机器可以直接
-> `dsh plugin --profile <your-profile> add dsh-workspace-gate@0.1.1`，不必走 GitHub。
+> **要三态策略（mode）功能，请从 GitHub 装 fork 的 v0.2.0**：
+>
+> ```bash
+> dsh plugin --profile <your-profile> add github:Anicomig/dsh-workspace-gate#v0.2.0
+> ```
+>
+> > ⚠️ **安装 spec 请用完整 40 位 commit，不要用 tag**：
+> > DSH 的 `pinnedGitOrigin()` 只认完整 commit
+> > （`FULL_COMMIT = /^[0-9a-f]{40}$/i`），用 tag 会让更新判定为 `invalid-spec`，
+> > 装上后**永远无法自动更新**。当前版本对应：
+> >
+> > ```bash
+> > dsh plugin --profile <your-profile> add github:Anicomig/dsh-workspace-gate#208bf5c456593a11e720aef4d359f44793816a9d
+> > ```
+>
+> **npm 上的 `dsh-workspace-gate@0.1.1` 是上游版本，不含 mode 功能**（npm 包名归上游维护者所有，
+> fork 不重发）。要 mode 功能就按上面走 GitHub。
 
 > **版本要求**：`engines.dsh = ^0.2.1-rc.2`。比这更老的 DSH 会被插件管理器**直接拒绝安装**，
 > 而不是装上以后在运行期报错。
@@ -113,7 +139,7 @@ C:\work\my-project  · 跟随全局 · 已关 1 组 · 共 9 组
 
 新开一个会话，把这句话发给助手：
 
-> 帮我安装这个 DSH 插件：`github:M1r0er/dsh-workspace-gate`
+> 帮我安装这个 DSH 插件：`github:Anicomig/dsh-workspace-gate#208bf5c456593a11e720aef4d359f44793816a9d`
 
 助手会调用 `plugin_manager` 完成「pnpm 安装 → 选中 bundle → 激活」整条链路，最后告诉你
 `application: applied`。然后刷新页面即可。
@@ -125,7 +151,7 @@ C:\work\my-project  · 跟随全局 · 已关 1 组 · 共 9 组
 ### 方式 2 · Web 插件页安装（不碰命令行）
 
 1. 打开 DSH 的 **插件** 页；
-2. 点安装入口，在 spec 里填 `github:M1r0er/dsh-workspace-gate`
+2. 点安装入口，在 spec 里填 `github:Anicomig/dsh-workspace-gate#208bf5c456593a11e720aef4d359f44793816a9d`
    （也可以填你本地 clone 的**绝对路径**）；
 3. 若弹出 “Allow these scripts and retry”，确认后重试一次；
 4. 列表里出现 `dsh-workspace-gate` 即装好，刷新页面；
@@ -135,18 +161,15 @@ C:\work\my-project  · 跟随全局 · 已关 1 组 · 共 9 组
 
 ```bash
 # A. 用 dsh CLI（profile 不是 Desktop 时）
-dsh plugin --profile <your-profile> add github:M1r0er/dsh-workspace-gate
+dsh plugin --profile <your-profile> add github:Anicomig/dsh-workspace-gate#208bf5c456593a11e720aef4d359f44793816a9d
 
 # B. 直接进 profile 目录用 pnpm
 cd ~/.dsh/profiles/<your-profile>
-pnpm add github:M1r0er/dsh-workspace-gate
+pnpm add github:Anicomig/dsh-workspace-gate#208bf5c456593a11e720aef4d359f44793816a9d
 
 # C. 本地目录（开发/调试）
-git clone https://github.com/M1r0er/dsh-workspace-gate.git
+git clone https://github.com/Anicomig/dsh-workspace-gate.git
 pnpm add link:<克隆下来的绝对路径>
-
-# D. 从 npm（0.1.1 起可用）
-dsh plugin --profile <your-profile> add dsh-workspace-gate@0.1.1
 ```
 
 > **`--profile <name>` 决定改哪个 profile 目录**：`--profile web` 改的是 `~/.dsh/profiles/web`，
@@ -263,7 +286,7 @@ DSH 运行时**不记录**某个工具是哪个插件注册的（`tools.register
 
 | 状态 | 含义 |
 |---|---|
-| `follow`（跟随全局） | 套用全局策略。**只跟全局，不继承父工作区的清单** |
+| `follow`（跟随全局） | 套用全局策略 |
 | `all`（全部启用） | 这个目录什么都不隐藏 |
 | `custom`（自定义） | 用它自己的 `hidden` 清单 |
 
@@ -272,6 +295,13 @@ DSH 运行时**不记录**某个工具是哪个插件注册的（`tools.register
 ```
 工作区 custom  >  工作区 all  >  全局 custom  >  全部放行
 ```
+
+全局自己也有策略：`all`（全部启用，**缺省值**——文件里没有 `global` 字段就是放行）
+或 `custom`（用 `global.hidden`）。
+
+> **`follow` 的两种情况要分清。** 子目录**显式**写了 `mode:"follow"` 时，它脱离父目录、
+> 套用全局清单；但子目录**完全没有条目**时，最长祖先前缀匹配会命中父目录的条目，
+> 于是它跟着父目录的 `custom` 走。界面上会分别标注「继承自全局」和「继承自父工作区」。
 
 **切换策略不会清空已保存的勾选。** `mode` 是唯一决定行为的字段，`hidden` 只是数据：
 把 `mode` 改成 `all` 时清单原样留在文件里，切回 `custom` 就能继续用。
@@ -326,22 +356,27 @@ free-search:engines in agentSections : no
 
 ```bash
 npm run check   # node --check 三个入口
-npm test        # 24 条单测（纯逻辑，不需要 DSH）
+npm test        # 90 个用例（纯逻辑，不需要 DSH）
 ```
 
 ```
 index.js              Host 半：绑定 agent、workspace_gate 工具、HTTP 路由
 client.js             Client 半：插件页「按工作区」页签
 lib/policy.mjs        纯逻辑：目录匹配、归属推断、spec 展开、存储规整
-tests/policy.test.mjs 上面那层的单测
+lib/client-view.mjs   客户端策略判定的副本（client.js 读不到同包文件，手工同步）
+tests/*.test.mjs      8 个文件 90 个用例，按主题拆分（policy / routes / bind / client 等）
 cordis.patch.yml      组合包的行声明
-locale/{zh,en}.json   插件管理页标题与描述
+locale/{zh,en}.json   插件管理页标题与描述（界面文案在 client.js 顶部的 zh/en 里）
 icon.svg              图标
 ```
 
 Host 与 Client 之间的通道是本插件**自注册的 HTTP 路由**
-（`/workspace-gate/state|apply|assign|refresh`）：第三方插件的 Host 服务无法凭空长出
+（`/workspace-gate/state|apply|mode|global|assign|refresh`）：第三方插件的 Host 服务无法凭空长出
 一个 remote namespace，而 `webServer.register()` 是宿主公开的接缝。
+
+> 在 DSH 沙箱里跑测试要加两个参数，否则会报 `spawn EPERM`：
+> `node --test --test-isolation=none "tests/*.test.mjs"`，并把 `TEMP`/`TMP` 指向工作区内目录
+> （`mkdtempSync(tmpdir())` 在用户 AppData 下同样 EPERM）。
 
 ## 已知边界
 
@@ -350,6 +385,9 @@ Host 与 Client 之间的通道是本插件**自注册的 HTTP 路由**
 3. **归属靠推断**：`app.asar` 内与动态注册的工具无法自动归属，需手工分类。
 4. **`restrict` 只作用于继承面**：极少见的、在该 agent 自己层注册的工具会落进 `skipped`。
 5. **折叠状态不持久化**：刷新后回到默认展开策略。
+6. **手改配置文件不生效**：运行中的实例把 store 读在内存里，改 `workspace-gate.json`
+   必须走 HTTP 路由（`POST /apply|/mode|/global|/assign`），它们会同时更新内存与落盘。
+7. **`section:` 只管提示词段**：技能（skill）不是提示词段，`section:<skill 名>` 永远不生效。
 
 ## 许可证
 

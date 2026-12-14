@@ -6,7 +6,7 @@
 
 > Plugins keep loading — but the prompt prefix they don't need is dropped **per workspace**. Tool schemas and prompt sections stop reaching the model.
 
-[![version](https://img.shields.io/github/v/tag/M1r0er/dsh-workspace-gate?label=version&color=blue)](https://github.com/M1r0er/dsh-workspace-gate/tags)
+[![version](https://img.shields.io/github/v/tag/Anicomig/dsh-workspace-gate?label=version&color=blue)](https://github.com/Anicomig/dsh-workspace-gate/tags)
 [![npm](https://img.shields.io/npm/v/dsh-workspace-gate?label=npm&color=cb3837)](https://www.npmjs.com/package/dsh-workspace-gate)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![dsh-plugin](https://img.shields.io/badge/topic-dsh--plugin-6f42c1)](https://github.com/topics/dsh-plugin)
@@ -17,6 +17,13 @@ It moves "should the model see this plugin" from a **global** switch down to the
 Every plugin still loads and stays usable, but under the directories you choose, its tool JSON
 schemas and system-prompt sections no longer appear in each request. What you save is prompt
 input tokens every turn — not plugin load time.
+
+> **This repository is a fork of
+> [M1r0er/dsh-workspace-gate](https://github.com/M1r0er/dsh-workspace-gate).** The upstream
+> maintainer accepts PRs only, never direct pushes; **versions and releases are published on the
+> fork** ([Anicomig/dsh-workspace-gate](https://github.com/Anicomig/dsh-workspace-gate)).
+> The fork has released v0.2.0 with the three-state policy; **the latest on npm is still
+> upstream's 0.1.1, which has no policy feature** — install from GitHub to get `mode`.
 
 ---
 
@@ -71,6 +78,9 @@ switches, restarting, or reloading plugins.
 
 - **Workspace-level narrowing**: the unit of configuration is a directory; subdirectories inherit
   their nearest configured ancestor (configure `D:\Projects` once and `D:\Projects\api` follows).
+- **Three-state policy**: every directory can be "follow global" / "all enabled" / "custom", and
+  the global configuration has its own default. Switching policy **never clears** your saved
+  selections — `mode` decides behavior, `hidden` is just data.
 - **Subtract only**: it uses DSH's weakest narrowing primitive, `ctx.tools.restrict()`, which can
   only remove — never add capabilities.
 - **Both visible surfaces**: tool schemas *and* system-prompt sections (the latter via
@@ -82,7 +92,7 @@ switches, restarting, or reloading plugins.
 - **Model-callable**: the `workspace_gate` tool supports `status` / `list` / `set` / `mode` / `global` / `diagnose`.
 - **Low noise**: no DOM writes, no host client packages imported, colors only via
   `--dsw-alias-*` theme tokens.
-- **Testable**: the core logic lives in `lib/policy.mjs` with 24 unit tests that run without DSH.
+- **Testable**: the core logic lives in `lib/policy.mjs`; 90 test cases run without DSH.
 
 ## Interface
 
@@ -91,8 +101,9 @@ The plugin manager page gains a **“By workspace”** tab:
 ```
 Plugins still load; whatever you switch off keeps its tools and prompt sections out of this directory's requests.
 Store: ~/.dsh/data/workspace-gate.json                       [Rescan]
-Workspaces  (default-workspace)  (my-project ●)  (+ Add directory)
-C:\work\my-project  · follows global · 1 group off · 9 groups
+Workspaces  (Global)  (default-workspace)  (my-project ●)  (+ Add directory)
+C:\work\my-project  · Custom, 1 group off · 1 group off · 9 groups
+Policy  ● follow global   ○ all enabled   ● custom
 Plugin groups                                             [Filter…]
 › third-party  2                                    ≈ 2.7k
    [w] web-search-free   [9 tools][1 section]        ≈2.7k   ›  ●
@@ -104,8 +115,11 @@ Plugin groups                                             [Filter…]
 
 - the trailing switch = whether that group is visible in this directory;
 - `›` expands to individual tools/sections, and the dropdown on the right changes ownership;
-- the header shows the current directory, whether it has its own override, how many groups are
-  off, and roughly how many tokens per turn that saves.
+- "Global" is the first entry in the workspace list; it sets the default policy for everything;
+- the policy row offers three choices (two for the global panel); **the checkboxes grey out
+  whenever the mode is not `custom`**, but the saved list is kept and comes back when you switch.
+- the header shows the current directory, the current policy, how many groups are off, and roughly
+  how many tokens per turn that saves.
 
 ## Install
 
@@ -113,9 +127,23 @@ This is a standard DSH bundle (`package.json` declares `dsh.bundle.patch`).
 Three ways in, **most recommended first**; all of them end with a **Workspace Plugin Gate** row
 in the plugin manager.
 
-> **Published on npm**: [`dsh-workspace-gate@0.1.1`](https://www.npmjs.com/package/dsh-workspace-gate).
-> On any machine that can reach npm:
-> `dsh plugin --profile <your-profile> add dsh-workspace-gate@0.1.1` — no GitHub needed.
+> **For the three-state policy (`mode`), install the fork's v0.2.0 from GitHub**:
+>
+> ```bash
+> dsh plugin --profile <your-profile> add github:Anicomig/dsh-workspace-gate#v0.2.0
+> ```
+>
+> > ⚠️ **Use the full 40-character commit in the install spec, not the tag**: DSH's
+> > `pinnedGitOrigin()` only accepts a full commit (`FULL_COMMIT = /^[0-9a-f]{40}$/i`); a tag is
+> > rejected as `invalid-spec` and the bundle can then **never update itself**. For the current
+> > release:
+> >
+> > ```bash
+> > dsh plugin --profile <your-profile> add github:Anicomig/dsh-workspace-gate#208bf5c456593a11e720aef4d359f44793816a9d
+> > ```
+>
+> **`dsh-workspace-gate@0.1.1` on npm is the upstream release and has no `mode` feature** (the npm
+> name belongs to the upstream maintainer; the fork does not republish it). Use GitHub for `mode`.
 
 > **Requirement**: `engines.dsh = ^0.2.1-rc.2`. Older DSH runtimes are **refused at install
 > time** by the plugin manager instead of failing later at runtime.
@@ -124,7 +152,7 @@ in the plugin manager.
 
 Open a new session and send:
 
-> Please install this DSH plugin: `github:M1r0er/dsh-workspace-gate`
+> Please install this DSH plugin: `github:Anicomig/dsh-workspace-gate#208bf5c456593a11e720aef4d359f44793816a9d`
 
 The agent calls `plugin_manager`, which does the whole chain — pnpm install → select the bundle →
 activate — and reports `application: applied`. Refresh the page afterwards.
@@ -137,7 +165,7 @@ activate — and reports `application: applied`. Refresh the page afterwards.
 ### Option 2 · Install from the Web plugin page (no terminal)
 
 1. Open the **Plugins** page in DSH;
-2. Use its install entry and put `github:M1r0er/dsh-workspace-gate` in the spec
+2. Use its install entry and put `github:Anicomig/dsh-workspace-gate#208bf5c456593a11e720aef4d359f44793816a9d` in the spec
    (an absolute path to a local clone works too);
 3. If “Allow these scripts and retry” appears, approve and retry;
 4. Once `dsh-workspace-gate` shows up in the list, refresh the page;
@@ -147,18 +175,15 @@ activate — and reports `application: applied`. Refresh the page afterwards.
 
 ```bash
 # A. dsh CLI (when the profile is not Desktop)
-dsh plugin --profile <your-profile> add github:M1r0er/dsh-workspace-gate
+dsh plugin --profile <your-profile> add github:Anicomig/dsh-workspace-gate#208bf5c456593a11e720aef4d359f44793816a9d
 
 # B. pnpm straight from the profile directory
 cd ~/.dsh/profiles/<your-profile>
-pnpm add github:M1r0er/dsh-workspace-gate
+pnpm add github:Anicomig/dsh-workspace-gate#208bf5c456593a11e720aef4d359f44793816a9d
 
 # C. local checkout (development / debugging)
-git clone https://github.com/M1r0er/dsh-workspace-gate.git
+git clone https://github.com/Anicomig/dsh-workspace-gate.git
 pnpm add link:<absolute path of the clone>
-
-# D. from npm (available since 0.1.1)
-dsh plugin --profile <your-profile> add dsh-workspace-gate@0.1.1
 ```
 
 > **`--profile <name>` selects which profile directory is modified**: `--profile web` edits
@@ -286,7 +311,7 @@ Each workspace is in one of three states:
 
 | State | Meaning |
 |---|---|
-| `follow` | use the global policy. **It follows the global listing only — a parent workspace's list is not inherited** |
+| `follow` | use the global policy |
 | `all` | hide nothing in this directory |
 | `custom` | use this directory's own `hidden` list |
 
@@ -295,6 +320,15 @@ Resolution order (longest ancestor prefix wins):
 ```
 workspace custom  >  workspace all  >  global custom  >  everything visible
 ```
+
+The global configuration has a policy of its own: `all` (everything visible, the **default** — a
+file without a `global` field lets everything through) or `custom` (use `global.hidden`).
+
+> **Two cases of `follow` must be told apart.** A subdirectory that **explicitly** says
+> `mode:"follow"` leaves its parent and takes the global list. A subdirectory with **no entry at
+> all** is matched to its parent's entry by the longest ancestor prefix, so it follows the parent's
+> `custom` list. The UI labels them differently: "Inherited from global" vs "Inherited from parent
+> workspace".
 
 **Switching policy never clears your saved selections.** `mode` is the only field that decides
 behavior; `hidden` is just data. Setting `mode` to `all` keeps the list on disk, and switching back
@@ -355,22 +389,29 @@ registrations.
 
 ```bash
 npm run check   # node --check on the three entry points
-npm test        # 24 unit tests (pure logic, no DSH needed)
+npm test        # 90 test cases (pure logic, no DSH needed)
 ```
 
 ```
 index.js              Host half: per-agent binding, workspace_gate tool, HTTP routes
 client.js             Client half: the "By workspace" tab
 lib/policy.mjs        Pure logic: directory matching, ownership, spec expansion, store shaping
-tests/policy.test.mjs Unit tests for the layer above
+lib/client-view.mjs   A copy of the client-side policy logic (the browser cannot read sibling
+                       files, so it is kept in sync by hand)
+tests/*.test.mjs      8 files, 90 cases, split by topic (policy / routes / bind / client …)
 cordis.patch.yml      Bundle row declaration
-locale/{zh,en}.json   Plugin manager title and description
+locale/{zh,en}.json   Plugin manager title and description (the UI copy lives in the zh/en
+                       dictionaries at the top of client.js)
 icon.svg              Icon
 ```
 
 The Host↔Client channel is an **HTTP route this plugin registers itself**
-(`/workspace-gate/state|apply|assign|refresh`): a third-party Host service cannot grow its own
+(`/workspace-gate/state|apply|mode|global|assign|refresh`): a third-party Host service cannot grow its own
 remote namespace out of thin air, and `webServer.register()` is the public seam the host offers.
+
+> In the DSH sandbox, tests need two adjustments or they fail with `spawn EPERM`:
+> `node --test --test-isolation=none "tests/*.test.mjs"`, and `TEMP`/`TMP` pointing at a directory
+> inside the workspace (`mkdtempSync(tmpdir())` hits the same EPERM under the user profile).
 
 ## Known limits
 
@@ -381,6 +422,11 @@ remote namespace out of thin air, and `webServer.register()` is the public seam 
 4. **`restrict` only covers the inherited surface** — the rare tools registered in an agent's own
    layer end up in `skipped`.
 5. **Collapse state is not persisted** — a refresh returns to the default expansion policy.
+6. **Editing the config file by hand does nothing** — a running instance keeps the store in memory;
+   changes to `workspace-gate.json` must go through the HTTP routes
+   (`POST /apply|/mode|/global|/assign`), which update both memory and disk.
+7. **`section:` covers prompt sections only** — a skill is not a prompt section, so
+   `section:<skill name>` never takes effect.
 
 ## License
 
