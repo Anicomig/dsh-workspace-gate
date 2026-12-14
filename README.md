@@ -7,11 +7,15 @@
 > 插件照常加载，但**按工作区**把它不该占的提示词前缀摘掉——工具 schema 与提示词段都不再进模型上下文。
 
 [![version](https://img.shields.io/github/v/tag/Anicomig/dsh-workspace-gate?label=version&color=blue)](https://github.com/Anicomig/dsh-workspace-gate/tags)
-[![npm](https://img.shields.io/npm/v/dsh-workspace-gate?label=npm&color=cb3837)](https://www.npmjs.com/package/dsh-workspace-gate)
+[![npm](https://img.shields.io/npm/v/@anicomig/dsh-workspace-gate?label=npm&color=cb3837)](https://www.npmjs.com/package/@anicomig/dsh-workspace-gate)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![dsh-plugin](https://img.shields.io/badge/topic-dsh--plugin-6f42c1)](https://github.com/topics/dsh-plugin)
 
 一个 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（`dsh`）插件。
+
+> **来源说明**：本项目最初派生自 [M1r0er/dsh-workspace-gate](https://github.com/M1r0er/dsh-workspace-gate)，
+> 感谢原作者 M1r0er 的开源工作。自 v0.3.0 起本项目已**独立维护**，
+> 不再跟随上游版本节奏，仅在此声明来源与致谢。
 
 它让"要不要让模型看见某个插件"从**全局**下沉到**工作区**：插件依然全部加载、功能随时可用，
 但在你指定的目录下，它的工具 JSON schema 和系统提示词段不再出现在每一次请求里。
@@ -129,11 +133,12 @@ C:\work\my-project  · 自定义 1 组 · 已关 1 组 · 共 9 组
 > > dsh plugin --profile <your-profile> add github:Anicomig/dsh-workspace-gate#208bf5c456593a11e720aef4d359f44793816a9d
 > > ```
 >
-> **npm 上的 `dsh-workspace-gate@0.1.1` 是上游版本，不含 mode 功能**（npm 包名归上游维护者所有，
-> fork 不重发）。要 mode 功能就按上面走 GitHub。
+> **npm 上的 `dsh-workspace-gate@0.1.1` 是上游版本，与本仓库无关**。本仓库自 v0.3.0 起
+> 以 `@anicomig/dsh-workspace-gate` 独立发布（原名归上游维护者所有，无法重发）。
 
-> **版本要求**：`engines.dsh = ^0.2.1-rc.2`。比这更老的 DSH 会被插件管理器**直接拒绝安装**，
-> 而不是装上以后在运行期报错。
+> **版本要求**：`engines.dsh = >=0.3.0-rc.1 <0.4.0-0`。**v0.3.0 起不再支持 DSH 0.2.x**——
+> 因为 0.3.0 移除了 `ctx.tools.schemas()`，工具清单改走 `systemPrompt.assemble()`，两条线不兼容。
+> 不满足要求的 DSH 会被插件管理器**直接拒绝安装**，而不是装上以后在运行期报错。
 
 ### 方式 1 · 让 AI 帮你装（最省事，推荐新手）
 

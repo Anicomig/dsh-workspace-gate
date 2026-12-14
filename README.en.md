@@ -7,11 +7,16 @@
 > Plugins keep loading — but the prompt prefix they don't need is dropped **per workspace**. Tool schemas and prompt sections stop reaching the model.
 
 [![version](https://img.shields.io/github/v/tag/Anicomig/dsh-workspace-gate?label=version&color=blue)](https://github.com/Anicomig/dsh-workspace-gate/tags)
-[![npm](https://img.shields.io/npm/v/dsh-workspace-gate?label=npm&color=cb3837)](https://www.npmjs.com/package/dsh-workspace-gate)
+[![npm](https://img.shields.io/npm/v/@anicomig/dsh-workspace-gate?label=npm&color=cb3837)](https://www.npmjs.com/package/@anicomig/dsh-workspace-gate)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![dsh-plugin](https://img.shields.io/badge/topic-dsh--plugin-6f42c1)](https://github.com/topics/dsh-plugin)
 
 A plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`dsh`).
+
+> **Provenance**: this project was originally derived from
+> [M1r0er/dsh-workspace-gate](https://github.com/M1r0er/dsh-workspace-gate); thanks to the
+> original author M1r0er for the open-source work. Since v0.3.0 it is **independently
+> maintained** and no longer tracks upstream releases. This notice is the only attribution.
 
 It moves "should the model see this plugin" from a **global** switch down to the **workspace**.
 Every plugin still loads and stays usable, but under the directories you choose, its tool JSON
@@ -142,11 +147,14 @@ in the plugin manager.
 > > dsh plugin --profile <your-profile> add github:Anicomig/dsh-workspace-gate#208bf5c456593a11e720aef4d359f44793816a9d
 > > ```
 >
-> **`dsh-workspace-gate@0.1.1` on npm is the upstream release and has no `mode` feature** (the npm
-> name belongs to the upstream maintainer; the fork does not republish it). Use GitHub for `mode`.
+> **`dsh-workspace-gate@0.1.1` on npm is the upstream release and is unrelated to this repository.**
+> Since v0.3.0 this project publishes independently as `@anicomig/dsh-workspace-gate`
+> (the unscoped name belongs to the upstream maintainer).
 
-> **Requirement**: `engines.dsh = ^0.2.1-rc.2`. Older DSH runtimes are **refused at install
-> time** by the plugin manager instead of failing later at runtime.
+> **Requirement**: `engines.dsh = >=0.3.0-rc.1 <0.4.0-0`. **v0.3.0 drops DSH 0.2.x support** —
+> 0.3.0 removed `ctx.tools.schemas()`, so the tool inventory now comes from
+> `systemPrompt.assemble()`; the two lines are not compatible. Runtimes outside this range are
+> **refused at install time** by the plugin manager instead of failing later at runtime.
 
 ### Option 1 · Let the agent install it (easiest, recommended for newcomers)
 

@@ -20,7 +20,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const PLUGINS = [{ patchId: 'soul-md', moduleName: 'dsh-soul-md' }];
 
-function makeCtx({ delayMs, failTimes = 0 }) {
+function makeCtx({ delayMs, failTimes = 0, visibleTools = ['soul_md_status'], agentVisibleTools }) {
   const handlers = new Map();
   const restricted = [];
   const services = new Map();
@@ -50,7 +50,26 @@ function makeCtx({ delayMs, failTimes = 0 }) {
         };
       }
       if (service === 'tools') {
-        return { schemas: () => [{ name: 'soul_md_status' }] };
+        // DSH 0.3.0 已移除 ctx.tools.schemas()，工具清单改从 systemPrompt.assemble() 读。
+        // 这里保留一个没有 schemas 的对象，确保代码不会再依赖它。
+        return {};
+      }
+      if (service === 'systemPrompt') {
+        return {
+          async assemble(context = {}) {
+            // context.scope 为 undefined = 全局/preset 并集（inventory 用）；
+            // 传了 scope = 某个具体 agent 的可见面。
+            const names =
+              context.scope === undefined || agentVisibleTools === undefined
+                ? visibleTools
+                : agentVisibleTools;
+            return {
+              tools: names.map((name) => ({ name, description: 'x', parameters: {} })),
+              sections: [],
+            };
+          },
+          section: () => () => {},
+        };
       }
       if (service === 'agentPresets') {
         return { list: async () => [], acquireScope: async () => ({}) };
@@ -280,4 +299,53 @@ test('state：dirs 每项带 mode/hidden/effective', async () => {
   assert.equal(dir.mode, 'all');
   assert.deepEqual(dir.hidden, ['plugin:x']);
   assert.equal(dir.effective, 0, 'mode=all 实际隐藏 0 条');
+});
+
+/**
+ * DSH 0.3.0 的 `restrict({ deny })` 接受任何名字、不再抛错
+ * （upgrade-guide/v0.2.3-alpha.2/tool-registry-roots：「接受尚无任何来源提供的名称」）。
+ *
+ * 于是「restrict 有没有抛错」不再能回答「这个名字在不在可见面」。
+ * 如果 bind() 只靠 try/catch 判断，配了隐藏却一条都没命中时会**静默通过**：
+ * 既不 restrict、也不告警 —— 用户以为生效了，实际什么都没挡住。
+ *
+ * 这条用例让清单里的工具**不在** agent 的可见面里，断言两件事：
+ *   1. 一次 restrict 都不能发生（不该拿不存在的名字去调）；
+ *   2. 必须留下告警（静默失效是本插件最危险的失败形态）。
+ */
+test('配了隐藏但工具不在 agent 可见面时：不 restrict，且必须告警', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-gate-'));
+  process.env.DSH_PROFILE_DIR = root;
+  mkdirSync(join(root, 'data'), { recursive: true });
+  writeFileSync(
+    join(root, 'data', 'workspace-gate.json'),
+    JSON.stringify({
+      version: 2,
+      global: { mode: 'custom', hidden: ['plugin:soul-md'] },
+      workspaces: {},
+      assignments: {},
+    }),
+    'utf8',
+  );
+
+  const { apply } = await import('../index.js');
+
+  // 关键：全局/preset 并集里有 soul_md_status（所以 plan 认为它可门控），
+  // 但**这个 agent 自己**的可见面里没有它 —— 这正是 0.3.0 下 restrict 不报错、
+  // 只靠 try/catch 会静默放过的情形。
+  const warnings = [];
+  const harness = makeCtx({
+    delayMs: 5,
+    visibleTools: ['soul_md_status'],
+    agentVisibleTools: [],
+  });
+  harness.ctx.logger.warn = (message) => warnings.push(String(message));
+  apply(harness.ctx);
+
+  const restricted = [];
+  await harness.emit('agent/created', { agent: makeAgent('a1', 'D:\\Other', restricted) });
+
+  assert.deepEqual(restricted, [], '名字不在可见面时不应调用 restrict');
+  assert.ok(warnings.length >= 1, '配了却没生效必须告警，不能静默');
+  assert.match(warnings.join('\n'), /无法门控|没有一条命中/, '告警要说明为什么没生效');
 });

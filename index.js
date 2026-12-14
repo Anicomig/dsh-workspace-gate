@@ -10,9 +10,11 @@
  *
  * 两个坑（都已实测确认，写在这里免得后人再踩）：
  *   1. 绝大多数工具**不在全局视图里**——它们由 agent preset 在自己的作用域注册，
- *      所以 `tools.schemas(undefined)` 只能看到 19 个，而 agent 实际看得见 59 个。
+ *      所以只看全局作用域只能看到 19 个，而 agent 实际看得见 59 个。
  *      要拿全量清单，得按 preset 逐个 `agentPresets.acquireScope(id)` 再查。
  *   2. `systemPrompt.assemble()` 是 **async** 的，不 await 只会拿到一个空对象。
+ *   3. DSH 0.3.0 移除了 `ctx.tools.schemas()`，投影后的 schema 现在只经
+ *      `systemPrompt.assemble()` 的 `tools` 字段暴露（形状不变）。
  *
  * 人类操作的界面在 client.js（插件页的「按工作区」tab）；
  * 它和这里通过本插件自注册的 HTTP 路由通信，因为第三方插件的 Host 服务
@@ -295,41 +297,41 @@ export function apply(ctx) {
     }
   };
 
-  /** 全局工具视图（不含 preset）——只用来兜底。 */
-  const globalToolSchemas = () => {
-    try {
-      const list = get('tools')?.schemas?.(undefined) ?? [];
-      return Array.isArray(list) ? list : [];
-    } catch {
-      return [];
-    }
-  };
-
-  const schemasFor = (scope) => {
-    try {
-      const list = get('tools')?.schemas?.(scope) ?? [];
-      return Array.isArray(list) ? list : [];
-    } catch {
-      return [];
-    }
-  };
-
-  /** assemble 是 async —— 不 await 只会拿到空对象，这是踩过的坑。 */
-  const sectionsFor = async (scope) => {
+  /**
+   * 读某个作用域的「模型可见面」：工具 schema + 提示词段。
+   *
+   * 0.3.0 起 `ctx.tools.schemas()` 已被移除（见 upgrade-guide/v0.2.3-alpha.2/tool-registry-roots）：
+   * 投影后的 schema 只经 `systemPrompt.assemble()` 的 `tools` 字段暴露，形状仍是
+   * `{ name, description, parameters, deferLoading? }`。
+   *
+   * assemble 是 async —— 不 await 只会拿到一个空对象，这是踩过的坑。
+   */
+  const visibleSurface = async (scope) => {
     const prompt = get('systemPrompt');
-    if (!prompt?.assemble) return [];
+    if (!prompt?.assemble) return { tools: [], sections: [] };
     try {
       const assembly = await prompt.assemble(scope === undefined ? {} : { scope });
-      const list = assembly?.sections;
-      if (!Array.isArray(list)) return [];
-      return list
-        .filter((s) => s && typeof s.name === 'string' && String(s.text ?? '').trim())
-        .map((s) => ({ name: s.name, chars: String(s.text).length }));
+      const rawTools = Array.isArray(assembly?.tools) ? assembly.tools : [];
+      const rawSections = Array.isArray(assembly?.sections) ? assembly.sections : [];
+      return {
+        tools: rawTools
+          .filter((s) => s && typeof s.name === 'string')
+          .map((s) => ({ name: s.name, schema: s })),
+        sections: rawSections
+          .filter((s) => s && typeof s.name === 'string' && String(s.text ?? '').trim())
+          .map((s) => ({ name: s.name, chars: String(s.text).length })),
+      };
     } catch (error) {
-      warn(`读取提示词段失败：${error?.message ?? error}`);
-      return [];
+      warn(`读取可见面失败：${error?.message ?? error}`);
+      return { tools: [], sections: [] };
     }
   };
+
+  /** 只看工具（兼容旧调用点）。 */
+  const schemasFor = async (scope) => (await visibleSurface(scope)).tools;
+
+  /** 只看提示词段。 */
+  const sectionsFor = async (scope) => (await visibleSurface(scope)).sections;
 
   const loadPlugins = async () => {
     attributionCache = null;
@@ -480,6 +482,15 @@ export function apply(ctx) {
     const sections = new Map();
     const scopes = [];
 
+    /** 一个工具 schema 占多少字符（token 估算用）。 */
+    const schemaChars = (schema) => {
+      try {
+        return JSON.stringify(schema).length;
+      } catch {
+        return 0;
+      }
+    };
+
     try {
       const registry = get('agentPresets');
       const presets = (await registry?.list?.()) ?? [];
@@ -487,18 +498,14 @@ export function apply(ctx) {
         try {
           const lease = await registry.acquireScope(preset.id);
           scopes.push(lease?.key);
-          for (const schema of schemasFor(lease?.key)) {
-            if (!schema?.name) continue;
-            const chars = (() => {
-              try {
-                return JSON.stringify(schema).length;
-              } catch {
-                return 0;
-              }
-            })();
-            tools.set(schema.name, chars);
+          const surface = await visibleSurface(lease?.key);
+          for (const tool of surface.tools) {
+            if (!tool?.name || tools.has(tool.name)) continue;
+            tools.set(tool.name, schemaChars(tool.schema));
           }
-          for (const section of await sectionsFor(lease?.key)) sections.set(section.name, section.chars);
+          for (const section of surface.sections) {
+            if (!sections.has(section.name)) sections.set(section.name, section.chars);
+          }
           try {
             await lease?.[Symbol.asyncDispose]?.();
           } catch {
@@ -512,15 +519,13 @@ export function apply(ctx) {
       warn(`枚举 preset 失败：${error?.message ?? error}`);
     }
 
-    for (const schema of globalToolSchemas()) {
-      if (!schema?.name || tools.has(schema.name)) continue;
-      try {
-        tools.set(schema.name, JSON.stringify(schema).length);
-      } catch {
-        tools.set(schema.name, 0);
-      }
+    // 全局作用域只用来兜底：preset 作用域已经覆盖的就不重复算。
+    const globalSurface = await visibleSurface(undefined);
+    for (const tool of globalSurface.tools) {
+      if (!tool?.name || tools.has(tool.name)) continue;
+      tools.set(tool.name, schemaChars(tool.schema));
     }
-    for (const section of await sectionsFor(undefined)) {
+    for (const section of globalSurface.sections) {
       if (!sections.has(section.name)) sections.set(section.name, section.chars);
     }
 
@@ -674,9 +679,19 @@ export function apply(ctx) {
       const skipped = [];
       const cleanup = [];
 
-      // 一条一条地 restrict：restrict 只接受"全局面"的名字，
-      // 逐个调用可以让不可限制的名字单独失败，而不是一条坏名字废掉整批。
+      // DSH 0.3.0 起 `restrict({ deny })` 接受任何名字、不再校验（官方指南
+      // v0.2.3-alpha.2/tool-registry-roots 原文：「`restrict({ deny })` 接受尚无任何来源提供的名称」）。
+      // 所以「restrict 有没有抛错」不再是「这个名字在不在可见面」的信号——
+      // 必须自己比对 agent 自己的可见面，否则门控静默失效时用户完全看不见。
+      const agentSurface = await visibleSurface(agent);
+      const visibleTools = new Set(agentSurface.tools.map((t) => t.name));
+
+      // 一条一条地 restrict：逐个调用可以让不可限制的名字单独失败，而不是一条坏名字废掉整批。
       for (const name of deny) {
+        if (!visibleTools.has(name)) {
+          skipped.push({ name, reason: '不在该 agent 的可见面' });
+          continue;
+        }
         try {
           cleanup.push(scope.tools.restrict({ deny: [name] }));
           applied.push(name);
@@ -700,6 +715,19 @@ export function apply(ctx) {
         }
       }
 
+      // 走到这里说明上面「一条都没命中」的分支已经过了（deny/sections 非空），
+      // 但如果这些名字全被 skipped 吃掉，实际生效数仍是 0 —— 那是同一个静默失效形态，
+      // 只是发生在更后面。必须显式告警，否则用户看到 bound 记录却什么也没挡住。
+      if (!applied.length && !sections.length) {
+        const where = policy.source === 'global' ? '全局策略' : `工作区 ${policy.key}`;
+        warn(
+          `${where} 配了 ${policy.hidden.length} 条隐藏，但全部无法门控（生效 0 条）：` +
+            skipped.map((s) => `${s.name}（${s.reason}）`).join(', '),
+        );
+        bound.set(agent.id, { cwd, key: policy.key, deny: [], sections: [], skipped, at: Date.now() });
+        return;
+      }
+
       const off = scope.effect(() => () => {
         for (const fn of cleanup) {
           try {
@@ -712,7 +740,12 @@ export function apply(ctx) {
 
       disposers.set(agent.id, off);
       bound.set(agent.id, { cwd, key: policy.key, deny: applied, sections, skipped, at: Date.now() });
-      if (skipped.length) warn(`${skipped.length} 个名字无法门控（不在全局面）`);
+      if (skipped.length) {
+        warn(
+          `${skipped.length} 个名字无法门控：` +
+            skipped.map((s) => `${s.name}（${s.reason}）`).join(', '),
+        );
+      }
     } catch (error) {
       warn(`绑定 agent 失败：${error?.message ?? error}`);
     }
@@ -925,6 +958,12 @@ export function apply(ctx) {
       scope.webServer.register({
         kind: 'prefix',
         path: ROUTE,
+        // DSH 0.2.2-rc.2 起 webServer 路由默认 auth='required'
+        // （见 dsh-host-webserver/lib/index.js:654 的 `auth ?? "required"`）。
+        // 本插件的路由只服务插件页里同源 fetch 的「按工作区」面板，没有跨站调用场景，
+        // 所以显式声明 anonymous —— 把意图写进代码，而不是依赖默认值。
+        // 若将来要限制为登录态，改成 'required' 即可。
+        auth: 'anonymous',
         handler: (req, res) => {
           void handle(req, res);
         },
@@ -986,11 +1025,15 @@ export function apply(ctx) {
         if (action === 'diagnose') {
           const agent = exec?.agent;
           const inv = await inventory(true);
-          const agentTools = agent ? schemasFor(agent).map((s) => s?.name).filter(Boolean) : [];
-          const agentSections = agent ? (await sectionsFor(agent)).map((s) => s.name) : [];
+          const agentSurface = agent ? await visibleSurface(agent) : { tools: [], sections: [] };
+          const agentTools = agentSurface.tools.map((s) => s?.name).filter(Boolean);
+          const agentSections = agentSurface.sections.map((s) => s.name);
+          const globalSurface = await visibleSurface(undefined);
           let presets = [];
           try {
-            presets = (await get('agentPresets')?.list?.()) ?? [];
+            // 0.3.0 的 list() 不再带 isDefault，只有 remoteExportList() 才有。
+            const exported = await get('agentPresets')?.remoteExportList?.();
+            presets = exported?.presets ?? (await get('agentPresets')?.list?.()) ?? [];
           } catch (error) {
             warn(`读取 preset 清单失败：${error?.message ?? error}`);
           }
@@ -998,7 +1041,7 @@ export function apply(ctx) {
           return safeJson({
             agentId: agent?.id ?? null,
             cwd: agent ? agentCwd(ctx, agent) : null,
-            globalToolCount: globalToolSchemas().length,
+            globalToolCount: globalSurface.tools.length,
             inventoryToolCount: inv.tools.size,
             inventorySectionCount: inv.sections.size,
             agentToolCount: agentTools.length,
@@ -1138,4 +1181,24 @@ export function apply(ctx) {
   }
 
   void refreshPlugins(true);
+
+  // 启动期自检：0.3.0 移除了 `ctx.tools.schemas()`，本插件改从
+  // `systemPrompt.assemble().tools` 取清单。若某天宿主又改了这条路径，
+  // inventory 会静默变空、工具门控整体失效而用户毫无察觉
+  // （AGENTS.md 约定 3：静默失效是最危险的失败形态）。
+  // 所以启动后主动探一次，清单为空就大声说出来。
+  void (async () => {
+    try {
+      const surface = await visibleSurface(undefined);
+      if (!surface.tools.length && !surface.sections.length) {
+        warn(
+          '可见面探测为空：systemPrompt.assemble() 没返回任何工具或提示词段。' +
+            '工具门控将无法生效（插件清单可能为空，或宿主接口已变化）。' +
+            '请用 workspace_gate(action:"diagnose") 查看 inventoryToolCount。',
+        );
+      }
+    } catch (error) {
+      warn(`启动自检失败：${error?.message ?? error}`);
+    }
+  })();
 }

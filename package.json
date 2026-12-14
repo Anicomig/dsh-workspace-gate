@@ -1,6 +1,6 @@
 {
-  "name": "dsh-workspace-gate",
-  "version": "0.2.0",
+  "name": "@anicomig/dsh-workspace-gate",
+  "version": "0.3.0",
   "type": "module",
   "description": "工作区插件门控：插件照常加载，按工作区（目录）把它不该占的提示词前缀摘掉——工具 schema 与提示词段不再进模型上下文，无关项目因此不必再为它们支付提示词开销。",
   "keywords": [
@@ -16,18 +16,18 @@
     "prompt"
   ],
   "license": "MIT",
-  "author": "M1r0er",
+  "author": "Anicomig",
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org/"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/M1r0er/dsh-workspace-gate.git"
+    "url": "git+https://github.com/Anicomig/dsh-workspace-gate.git"
   },
-  "homepage": "https://github.com/M1r0er/dsh-workspace-gate#readme",
+  "homepage": "https://github.com/Anicomig/dsh-workspace-gate#readme",
   "bugs": {
-    "url": "https://github.com/M1r0er/dsh-workspace-gate/issues"
+    "url": "https://github.com/Anicomig/dsh-workspace-gate/issues"
   },
   "exports": {
     ".": "./index.js",
@@ -54,7 +54,7 @@
     "test": "node --test \"tests/*.test.mjs\""
   },
   "engines": {
-    "dsh": "^0.2.1-rc.2"
+    "dsh": ">=0.3.0-rc.1 <0.4.0-0"
   },
   "dsh": {
     "id": "dsh-workspace-gate",

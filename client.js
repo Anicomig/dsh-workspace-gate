@@ -1255,7 +1255,16 @@ window.__ModuleLoader__.load({
           const bound = boxes.locale.current;
           if (typeof bound === 'function') {
             try {
-              const value = bound(key, ...args);
+              // 宿主的 t(key, params) 第二参必须是对象（模板 `{name}` 替换，
+              // 见 dsh-client-locale/src/client/index.ts:470-478）。位置参数要包成对象，
+              // 否则 `name in params` 会 TypeError。
+              const params =
+                args.length === 0
+                  ? undefined
+                  : args.length === 1 && args[0] !== null && typeof args[0] === 'object'
+                    ? args[0]
+                    : { value: args[0] };
+              const value = bound(key, params);
               if (typeof value === 'string' && value !== key) return value;
             } catch (error) {
               /* 宿主词典没有这条，退回内置 */
@@ -1293,7 +1302,6 @@ window.__ModuleLoader__.load({
                 order: 40,
                 label: () => t('tab'),
                 locale: NS,
-                inject: () => ({ t }),
               },
               Panel,
             ),
