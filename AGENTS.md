@@ -13,13 +13,18 @@ DSH（DeepSeek Harness）的第三方插件：**插件照常加载，但按工�
 - 工具：`agent.ctx.tools.restrict({ deny })`——最弱机制，只减不加
 - 提示词段：在 agent 作用域注册**同名空文本段**，遮蔽全局那一段
 
-上游是 `M1r0er/dsh-workspace-gate`；本仓库是其 fork（议题 #1 的修复由此提出，PR #3）。
+上游是 `M1r0er/dsh-workspace-gate`。本项目最初派生自它（议题 #1 的修复由此提出，PR #3），
+**自 v0.3.0 起独立维护**，不再跟随上游版本节奏。上游仓库**只读**，不推。
+
+**npm 包名是 `@anicomig/dsh-workspace-gate`**（无作用域的原名归上游所有，无法重发）；
+而 DSH 侧的 bundle 标识 `dsh.id` 仍是 `dsh-workspace-gate`。这两个名字**不能混用**——
+详见「已知的坑」里那条「改名后必须同步的三处引用」。
 
 ## 快速开始
 
 ```bash
 npm run check   # node --check 三个入口文件，秒级
-npm test        # 90 个用例，node --test "tests/*.test.mjs"
+npm test        # 95 个用例，node --test "tests/*.test.mjs"
 ```
 
 两个都必须绿。`check` 只查语法，不能替代测试。
@@ -48,7 +53,7 @@ dsh plugin --profile <profile> add link:<本目录绝对路径>
 | `index.js` | Host 半。读插件清单、建归属计划、绑 agent、自注册 HTTP 路由、注册 `workspace_gate` 工具 |
 | `client.js` | Client 半。设置页的「按工作区」tab，同源 fetch Host 路由 |
 | `locale/*.json` | **只有 `meta.title` / `meta.description`**，给插件管理页的标题与描述用 |
-| `tests/*.test.mjs` | 8 个文件 90 个用例，按主题拆分（policy / routes / bind / client 等） |
+| `tests/*.test.mjs` | 9 个文件 95 个用例，按主题拆分（policy / routes / bind / client 等） |
 | `docs/release-notes-v*.md` | 每个版本的变更与行为差异，发版时照此格式写 |
 | `docs/superpowers/` | 设计文档（specs）、实现计划（plans）、审查报告（reviews） |
 
@@ -197,6 +202,24 @@ ctx.slots.inject('plugins.tab', () => ...)   // ✅
 
 ## 已知的坑（都实测过）
 
+### 改名后必须同步的三处引用（v0.3.0 线上踩过）
+
+包名从 `dsh-workspace-gate` 改成 `@anicomig/dsh-workspace-gate` 时，**有三处**写的是包名，
+漏掉任何一处都是**静默失效**——`engines.dsh` 检查通过、`--dump-config` 不报错、
+插件页显示已启用，但插件根本没在工作：
+
+| 位置 | 写错的表现 |
+|---|---|
+| `package.json` 的 `name` | 本源 |
+| `cordis.patch.yml` 的 `name:` | Loader 按包名解析不到模块 → **整行不加载**，`workspace_gate` 工具/路由/`agent/created` 监听全不存在 |
+| `client.js` 的 `__ModuleLoader__.load({ id })` | 浏览器报 `loaded without registering "<包名>"`，插件页 tab **不出现**，只有控制台一行错误 |
+
+而 `package.json` 的 `dsh.id`（`dsh-workspace-gate`）**不能跟着改**——它是 profile 里
+bundle 的标识，改了会让已装用户出现「旧 bundle 与新 bundle 并存」的重复行。
+
+`tests/packaging.test.mjs` 就是为这三条加的静态防护。**单测和 `link:` 安装都发现不了这类问题**
+（link 指向源码目录，不看 npm 包内容），所以必须靠读文件比对。
+
 ### `apply()` 末尾的 `refreshPlugins(true)` 是 fire-and-forget
 
 而 `agent/created` 几乎紧接着就来。不自己 await 清单就会用空数组建计划，
@@ -274,7 +297,7 @@ v2 里 `mode` 是唯一决定行为的字段。`action=set` 悄悄把 `mode=all`
 
 ## 改代码的工作流
 
-1. **先跑基线**：`npm run check && npm test`，确认 90 个用例本来就是绿的。
+1. **先跑基线**：`npm run check && npm test`，确认 95 个用例本来就是绿的。
 2. **纯逻辑进 `policy.mjs`**，并在 `tests/policy.test.mjs` 补用例——这是本仓库测试的主战场。
 3. **改行为前先想清楚静默失败的样子**，见「约定 3」。
 4. **改完必须验证测试真的能抓住这个 bug**：把修复回退，确认对应用例变红。
@@ -283,14 +306,25 @@ v2 里 `mode` 是唯一决定行为的字段。`action=set` 悄悄把 `mode=all`
 
 ## 发版
 
-版本号与 Release 只发在 fork（`Anicomig/dsh-workspace-gate`）；上游 `M1r0er/dsh-workspace-gate`
-维护者只接受 PR，不接受直接推。
+**本仓库是独立仓库**（v0.3.0 起已脱离 fork），版本号、tag、Release、npm 都发在这里。
+上游 `M1r0er/dsh-workspace-gate` 是**只读参考**，不推、不发版。
 
 1. 改 `package.json` 的 `version`
-2. 照 `docs/release-notes-v0.2.0.md` 的格式写 `docs/release-notes-v<ver>.md`（变更 / 行为差异 / 安装）
+2. 照 `docs/release-notes-v0.3.0.md` 的格式写 `docs/release-notes-v<ver>.md`（变更 / 行为差异 / 安装）
 3. `git tag -a v<ver>` → 推 tag → `gh release create v<ver> --notes-file docs/release-notes-v<ver>.md`
+4. `npm publish`（包名 `@anicomig/dsh-workspace-gate`）
 
-**发版 tag 与安装 spec 是两回事**：tag 是给人看的 Release 标记，
+**npm 与 Git 两条安装路径并存**：
+
+```bash
+# npm（首选，可随版本更新）
+dsh plugin --profile <profile> add @anicomig/dsh-workspace-gate
+
+# Git（必须用完整 40 位 commit）
+dsh plugin --profile <profile> add github:Anicomig/dsh-workspace-gate#<40位commit>
+```
+
+**Git 的 tag 与安装 spec 是两回事**：tag 是给人看的 Release 标记，
 但**给用户复制的安装命令要用完整 40 位 commit**。
 
 原因：DSH 的 `pinnedGitOrigin()` 只认完整 commit
@@ -299,12 +333,8 @@ v2 里 `mode` 是唯一决定行为的字段。`action=set` 悄悄把 `mode=all`
 "installed from Git and updates only to a Git spec pinned to a full commit"，
 于是装上后**永远无法更新**，也失去失败自动回滚能力。
 
-> ⚠️ 已发布的两份 release notes 里写的是 `#v0.1.3` / `#v0.2.0`（tag）。
-> 那两条命令装上后不可更新。下次发版时把安装命令改成 40 位 commit。
-
-```bash
-dsh plugin --profile <profile> add github:Anicomig/dsh-workspace-gate#<40位commit>
-```
+> ⚠️ 已发布的 `v0.1.1` / `v0.1.3` / `v0.2.0` 三份 release notes 里写的是 tag。
+> 那几条命令装上后不可更新。**v0.3.0 起已改为 40 位 commit**，别再退回 tag。
 
 ## 与上游 PR #2 的关系
 

@@ -48,7 +48,18 @@ const ROUTE = '/workspace-gate';
 /** 这两个名字永远不许被隐藏：run_code 是传输层，workspace_gate 是本插件自己的入口。 */
 const RESERVED = new Set(['run_code', TOOL_NAME]);
 /** 这些"组"是插件自己，不该出现在可勾选列表里。 */
-const RESERVED_GROUPS = new Set(['workspace-gate', 'dsh-workspace-gate']);
+/**
+ * 这些"组"是插件自己，不该出现在可勾选列表里。
+ *
+ * 三个名字都要列：组 id 取自 patchId（`workspace-gate`），但手工归属或
+ * 归属推断有可能用包名建组。包名 v0.3.0 起带作用域，所以新旧两种写法都保留，
+ * 少一个就会在界面上冒出一个「勾了也不生效」的幽灵组。
+ */
+const RESERVED_GROUPS = new Set([
+  'workspace-gate',
+  'dsh-workspace-gate',
+  '@anicomig/dsh-workspace-gate',
+]);
 const INVENTORY_TTL_MS = 15_000;
 
 function dataDir() {

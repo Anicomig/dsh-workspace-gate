@@ -135,7 +135,7 @@ in the plugin manager.
 > **For the three-state policy (`mode`), install the fork's v0.2.0 from GitHub**:
 >
 > ```bash
-> dsh plugin --profile <your-profile> add github:Anicomig/dsh-workspace-gate#v0.2.0
+> dsh plugin --profile <your-profile> add github:Anicomig/dsh-workspace-gate#62c5c87b3c5f9c35a00bad29478dcce67093fd4f
 > ```
 >
 > > ⚠️ **Use the full 40-character commit in the install spec, not the tag**: DSH's
@@ -144,7 +144,7 @@ in the plugin manager.
 > > release:
 > >
 > > ```bash
-> > dsh plugin --profile <your-profile> add github:Anicomig/dsh-workspace-gate#208bf5c456593a11e720aef4d359f44793816a9d
+> > dsh plugin --profile <your-profile> add github:Anicomig/dsh-workspace-gate#62c5c87b3c5f9c35a00bad29478dcce67093fd4f
 > > ```
 >
 > **`dsh-workspace-gate@0.1.1` on npm is the upstream release and is unrelated to this repository.**
@@ -160,7 +160,7 @@ in the plugin manager.
 
 Open a new session and send:
 
-> Please install this DSH plugin: `github:Anicomig/dsh-workspace-gate#208bf5c456593a11e720aef4d359f44793816a9d`
+> Please install this DSH plugin: `github:Anicomig/dsh-workspace-gate#62c5c87b3c5f9c35a00bad29478dcce67093fd4f`
 
 The agent calls `plugin_manager`, which does the whole chain — pnpm install → select the bundle →
 activate — and reports `application: applied`. Refresh the page afterwards.
@@ -173,21 +173,21 @@ activate — and reports `application: applied`. Refresh the page afterwards.
 ### Option 2 · Install from the Web plugin page (no terminal)
 
 1. Open the **Plugins** page in DSH;
-2. Use its install entry and put `github:Anicomig/dsh-workspace-gate#208bf5c456593a11e720aef4d359f44793816a9d` in the spec
+2. Use its install entry and put `github:Anicomig/dsh-workspace-gate#62c5c87b3c5f9c35a00bad29478dcce67093fd4f` in the spec
    (an absolute path to a local clone works too);
 3. If “Allow these scripts and retry” appears, approve and retry;
-4. Once `dsh-workspace-gate` shows up in the list, refresh the page;
+4. Once `@anicomig/dsh-workspace-gate` shows up in the list, refresh the page;
 5. Make sure the **Workspace Plugin Gate** row is **on**.
 
 ### Option 3 · Command line (for people who know what they are doing)
 
 ```bash
 # A. dsh CLI (when the profile is not Desktop)
-dsh plugin --profile <your-profile> add github:Anicomig/dsh-workspace-gate#208bf5c456593a11e720aef4d359f44793816a9d
+dsh plugin --profile <your-profile> add github:Anicomig/dsh-workspace-gate#62c5c87b3c5f9c35a00bad29478dcce67093fd4f
 
 # B. pnpm straight from the profile directory
 cd ~/.dsh/profiles/<your-profile>
-pnpm add github:Anicomig/dsh-workspace-gate#208bf5c456593a11e720aef4d359f44793816a9d
+pnpm add github:Anicomig/dsh-workspace-gate#62c5c87b3c5f9c35a00bad29478dcce67093fd4f
 
 # C. local checkout (development / debugging)
 git clone https://github.com/Anicomig/dsh-workspace-gate.git
@@ -203,9 +203,9 @@ pnpm add link:<absolute path of the clone>
 > ⚠️ **pnpm only installs the dependency; it does not add the package to
 > `dsh.profile.bundles`.** Without that step the plugin never loads. Do one of:
 >
-> - open the Web plugin page and switch the `dsh-workspace-gate` bundle **on**; or
-> - append `"dsh-workspace-gate"` to the `dsh.profile.bundles` array in
->   `~/.dsh/profiles/<profile>/package.json`.
+> - open the Web plugin page and switch the `@anicomig/dsh-workspace-gate` bundle **on**; or
+> - append `"@anicomig/dsh-workspace-gate"` to the `dsh.profile.bundles` array in
+>   `~/.dsh/profiles/<profile>/package.json` (the **package name**, not `dsh.id`).
 >
 > Then restart DSH (when HMR is off) so the bundle loads.
 

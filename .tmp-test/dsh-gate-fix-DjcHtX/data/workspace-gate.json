@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "workspaces": {
+    "d:/brand-new": {
+      "mode": "custom",
+      "hidden": [
+        "plugin:x"
+      ]
+    }
+  },
+  "assignments": {}
+}
