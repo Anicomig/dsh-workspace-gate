@@ -92,3 +92,29 @@ test('client.js 的 __ModuleLoader__.load id 必须等于包名', () => {
       '浏览器侧会报 loaded without registering，面板 tab 静默消失',
   );
 });
+
+/**
+ * README 里不要写死 40 位 commit 或 tag 形式的 Git spec。
+ *
+ * 两个坑都真实踩过：
+ *   1. 写死 commit → 每次提交后它就过期，用户复制到的是旧版本（本轮修了三次都没完）。
+ *   2. 写 tag（`#v0.3.1`）→ DSH 判 `invalid-spec`，装上后**永远无法自动更新**。
+ *
+ * 正确写法是指引用户自己取（`git ls-remote ... refs/tags/<tag>^{}`），
+ * 并把 npm 作为首选安装方式。
+ */
+test('README 不写死 Git commit / tag spec', () => {
+  for (const file of ['README.md', 'README.en.md']) {
+    const text = readFileSync(join(root, file), 'utf8');
+    assert.doesNotMatch(
+      text,
+      /github:Anicomig\/dsh-workspace-gate#[0-9a-f]{7,40}\b/,
+      `${file} 里写死了 commit，会在每次提交后过期；改成让用户用 git ls-remote 自己取`,
+    );
+    assert.doesNotMatch(
+      text,
+      /github:Anicomig\/dsh-workspace-gate#v\d/,
+      `${file} 里用了 tag 形式的 Git spec，DSH 会判 invalid-spec，装上后无法更新`,
+    );
+  }
+});

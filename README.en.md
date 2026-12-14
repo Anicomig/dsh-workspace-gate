@@ -129,27 +129,29 @@ Plugin groups                                             [Filter…]
 ## Install
 
 This is a standard DSH bundle (`package.json` declares `dsh.bundle.patch`).
-Three ways in, **most recommended first**; all of them end with a **Workspace Plugin Gate** row
-in the plugin manager.
+All install paths end with a **Workspace Plugin Gate** row in the plugin manager.
 
-> **For the three-state policy (`mode`), install the fork's v0.2.0 from GitHub**:
+> **Install from npm** (recommended — updates with the version, no commit to remember):
 >
 > ```bash
-> dsh plugin --profile <your-profile> add github:Anicomig/dsh-workspace-gate#62c5c87b3c5f9c35a00bad29478dcce67093fd4f
+> dsh plugin --profile <your-profile> add @anicomig/dsh-workspace-gate
 > ```
 >
-> > ⚠️ **Use the full 40-character commit in the install spec, not the tag**: DSH's
-> > `pinnedGitOrigin()` only accepts a full commit (`FULL_COMMIT = /^[0-9a-f]{40}$/i`); a tag is
-> > rejected as `invalid-spec` and the bundle can then **never update itself**. For the current
-> > release:
-> >
-> > ```bash
-> > dsh plugin --profile <your-profile> add github:Anicomig/dsh-workspace-gate#62c5c87b3c5f9c35a00bad29478dcce67093fd4f
-> > ```
+> **The unscoped `dsh-workspace-gate` on npm is the upstream release and is unrelated to this
+> repository** (that name belongs to the upstream maintainer). Since v0.3.0 this project
+> publishes independently as `@anicomig/dsh-workspace-gate`.
 >
-> **`dsh-workspace-gate@0.1.1` on npm is the upstream release and is unrelated to this repository.**
-> Since v0.3.0 this project publishes independently as `@anicomig/dsh-workspace-gate`
-> (the unscoped name belongs to the upstream maintainer).
+> **Installing from Git?** First read the full commit the release tag points at:
+>
+> ```bash
+> # full 40-char commit of the latest release tag
+> git ls-remote https://github.com/Anicomig/dsh-workspace-gate.git refs/tags/v0.3.1^{}
+> ```
+>
+> > ⚠️ **The Git install spec must use the full 40-character commit, not the tag**: DSH's
+> > `pinnedGitOrigin()` only accepts a full commit (`FULL_COMMIT = /^[0-9a-f]{40}$/i`); a tag is
+> > rejected as `invalid-spec` and the bundle can then **never update itself**.
+> > (No commit is hard-coded here because it goes stale on every push.)
 
 > **Requirement**: `engines.dsh = >=0.3.0-rc.1 <0.4.0-0`. **v0.3.0 drops DSH 0.2.x support** —
 > 0.3.0 removed `ctx.tools.schemas()`, so the tool inventory now comes from
@@ -160,7 +162,7 @@ in the plugin manager.
 
 Open a new session and send:
 
-> Please install this DSH plugin: `github:Anicomig/dsh-workspace-gate#62c5c87b3c5f9c35a00bad29478dcce67093fd4f`
+> Please install this DSH plugin: `@anicomig/dsh-workspace-gate`
 
 The agent calls `plugin_manager`, which does the whole chain — pnpm install → select the bundle →
 activate — and reports `application: applied`. Refresh the page afterwards.
@@ -173,7 +175,7 @@ activate — and reports `application: applied`. Refresh the page afterwards.
 ### Option 2 · Install from the Web plugin page (no terminal)
 
 1. Open the **Plugins** page in DSH;
-2. Use its install entry and put `github:Anicomig/dsh-workspace-gate#62c5c87b3c5f9c35a00bad29478dcce67093fd4f` in the spec
+2. Use its install entry and put `@anicomig/dsh-workspace-gate` in the spec
    (an absolute path to a local clone works too);
 3. If “Allow these scripts and retry” appears, approve and retry;
 4. Once `@anicomig/dsh-workspace-gate` shows up in the list, refresh the page;
@@ -183,11 +185,11 @@ activate — and reports `application: applied`. Refresh the page afterwards.
 
 ```bash
 # A. dsh CLI (when the profile is not Desktop)
-dsh plugin --profile <your-profile> add github:Anicomig/dsh-workspace-gate#62c5c87b3c5f9c35a00bad29478dcce67093fd4f
+dsh plugin --profile <your-profile> add @anicomig/dsh-workspace-gate
 
 # B. pnpm straight from the profile directory
 cd ~/.dsh/profiles/<your-profile>
-pnpm add github:Anicomig/dsh-workspace-gate#62c5c87b3c5f9c35a00bad29478dcce67093fd4f
+pnpm add @anicomig/dsh-workspace-gate
 
 # C. local checkout (development / debugging)
 git clone https://github.com/Anicomig/dsh-workspace-gate.git

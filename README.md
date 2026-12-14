@@ -118,7 +118,7 @@ C:\work\my-project  · 自定义 1 组 · 已关 1 组 · 共 9 组
 本插件是标准 DSH bundle（`package.json` 里声明 `dsh.bundle.patch`）。
 装好后会在插件管理页出现「工作区插件门控」这一行。
 
-> **推荐用 npm 装**（可随版本更新）：
+> **推荐用 npm 装**（可随版本更新，不需要记 commit）：
 >
 > ```bash
 > dsh plugin --profile <your-profile> add @anicomig/dsh-workspace-gate
@@ -128,16 +128,18 @@ C:\work\my-project  · 自定义 1 组 · 已关 1 组 · 共 9 组
 > （那个名字归上游维护者所有，无法重发）。本仓库自 v0.3.0 起以
 > `@anicomig/dsh-workspace-gate` 独立发布。
 >
-> 也可以用 Git 装：
+> **要用 Git 装**，先取当前 release 对应的完整 commit：
 >
 > ```bash
-> dsh plugin --profile <your-profile> add github:Anicomig/dsh-workspace-gate#62c5c87b3c5f9c35a00bad29478dcce67093fd4f
+> # 取最新 release tag 指向的 commit（40 位）
+> git ls-remote https://github.com/Anicomig/dsh-workspace-gate.git refs/tags/v0.3.1^{}
 > ```
 >
-> > ⚠️ **Git 安装 spec 请用完整 40 位 commit，不要用 tag**：
+> > ⚠️ **Git 安装 spec 必须用完整 40 位 commit，不要用 tag**：
 > > DSH 的 `pinnedGitOrigin()` 只认完整 commit
 > > （`FULL_COMMIT = /^[0-9a-f]{40}$/i`），用 tag 会让更新判定为 `invalid-spec`，
 > > 装上后**永远无法自动更新**。
+> > （这里不写死 commit，因为它会随每次提交过期。）
 
 > **版本要求**：`engines.dsh = >=0.3.0-rc.1 <0.4.0-0`。**v0.3.0 起不再支持 DSH 0.2.x**——
 > 因为 0.3.0 移除了 `ctx.tools.schemas()`，工具清单改走 `systemPrompt.assemble()`，两条线不兼容。
@@ -147,7 +149,7 @@ C:\work\my-project  · 自定义 1 组 · 已关 1 组 · 共 9 组
 
 新开一个会话，把这句话发给助手：
 
-> 帮我安装这个 DSH 插件：`github:Anicomig/dsh-workspace-gate#62c5c87b3c5f9c35a00bad29478dcce67093fd4f`
+> 帮我安装这个 DSH 插件：`@anicomig/dsh-workspace-gate`
 
 助手会调用 `plugin_manager` 完成「pnpm 安装 → 选中 bundle → 激活」整条链路，最后告诉你
 `application: applied`。然后刷新页面即可。
@@ -159,7 +161,7 @@ C:\work\my-project  · 自定义 1 组 · 已关 1 组 · 共 9 组
 ### 方式 2 · Web 插件页安装（不碰命令行）
 
 1. 打开 DSH 的 **插件** 页；
-2. 点安装入口，在 spec 里填 `github:Anicomig/dsh-workspace-gate#62c5c87b3c5f9c35a00bad29478dcce67093fd4f`
+2. 点安装入口，在 spec 里填 `@anicomig/dsh-workspace-gate`
    （也可以填你本地 clone 的**绝对路径**）；
 3. 若弹出 “Allow these scripts and retry”，确认后重试一次；
 4. 列表里出现 `@anicomig/dsh-workspace-gate` 即装好，刷新页面；
@@ -169,11 +171,11 @@ C:\work\my-project  · 自定义 1 组 · 已关 1 组 · 共 9 组
 
 ```bash
 # A. 用 dsh CLI（profile 不是 Desktop 时）
-dsh plugin --profile <your-profile> add github:Anicomig/dsh-workspace-gate#62c5c87b3c5f9c35a00bad29478dcce67093fd4f
+dsh plugin --profile <your-profile> add @anicomig/dsh-workspace-gate
 
 # B. 直接进 profile 目录用 pnpm
 cd ~/.dsh/profiles/<your-profile>
-pnpm add github:Anicomig/dsh-workspace-gate#62c5c87b3c5f9c35a00bad29478dcce67093fd4f
+pnpm add @anicomig/dsh-workspace-gate
 
 # C. 本地目录（开发/调试）
 git clone https://github.com/Anicomig/dsh-workspace-gate.git
