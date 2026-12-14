@@ -24,7 +24,7 @@ DSH（DeepSeek Harness）的第三方插件：**插件照常加载，但按工�
 
 ```bash
 npm run check   # node --check 三个入口文件，秒级
-npm test        # 95 个用例，node --test "tests/*.test.mjs"
+npm test        # 96 个用例，node --test "tests/*.test.mjs"
 ```
 
 两个都必须绿。`check` 只查语法，不能替代测试。
@@ -44,6 +44,18 @@ node --test --test-isolation=none "tests/*.test.mjs"
 dsh plugin --profile <profile> add link:<本目录绝对路径>
 ```
 
+> ⚠️ **`link:` 装的不是发布物**。它指向源码目录，不看 npm 包内容，
+> 所以「改名漏同步」那类问题（见「已知的坑」）在 link 模式下**完全测不出来**。
+> 发布前务必用 npm 方式装一次验证：
+>
+> ```bash
+> dsh plugin --profile <profile> remove @anicomig/dsh-workspace-gate
+> dsh plugin --profile <profile> add @anicomig/dsh-workspace-gate@<版本>
+> ```
+>
+> 判断装的是不是 npm 包：`(Get-Item <profile>/node_modules/@anicomig/dsh-workspace-gate -Force).LinkType`
+> —— 空 = npm 包，`Junction` = link。
+
 ## 文件地图
 
 | 文件 | 职责 |
@@ -53,7 +65,7 @@ dsh plugin --profile <profile> add link:<本目录绝对路径>
 | `index.js` | Host 半。读插件清单、建归属计划、绑 agent、自注册 HTTP 路由、注册 `workspace_gate` 工具 |
 | `client.js` | Client 半。设置页的「按工作区」tab，同源 fetch Host 路由 |
 | `locale/*.json` | **只有 `meta.title` / `meta.description`**，给插件管理页的标题与描述用 |
-| `tests/*.test.mjs` | 9 个文件 95 个用例，按主题拆分（policy / routes / bind / client 等） |
+| `tests/*.test.mjs` | 9 个文件 96 个用例，按主题拆分（policy / routes / bind / client / packaging 等） |
 | `docs/release-notes-v*.md` | 每个版本的变更与行为差异，发版时照此格式写 |
 | `docs/superpowers/` | 设计文档（specs）、实现计划（plans）、审查报告（reviews） |
 
@@ -202,6 +214,42 @@ ctx.slots.inject('plugins.tab', () => ...)   // ✅
 
 ## 已知的坑（都实测过）
 
+### 工具清单来自 `systemPrompt.assemble()`，不是 `ctx.tools`
+
+DSH 0.3.0 **删除了 `ctx.tools.schemas()`**（官方 `upgrade-guide/v0.2.3-alpha.2/tool-registry-roots`：
+`schemas()` 与 `definitions()` 没有替代方法）。投影后的 schema 现在只经
+`systemPrompt.assemble()` 的 `tools` 字段暴露，形状仍是 `{ name, description, parameters, deferLoading? }`。
+
+`index.js` 的 `visibleSurface()` 就是唯一入口，一次 `assemble()` 同时取 `tools` 与 `sections`。
+**不要退回 `ctx.tools.getAll()`**：它返回的是根注册表条目（含 `execute` 等函数字段），
+token 估算会偏大；且在无根注册表时**抛** `ToolRegistryUnavailableError`，PTC 根下只有 `run_code`。
+
+**本机实测量级（web profile，2026-12-14）**——`inventoryToolCount` 若显著低于这个数，
+说明可见面读取退化，先看日志里有没有 `[workspace-gate] 读取可见面失败`：
+
+```
+27 个插件组 · 5 个 preset 作用域
+工具 135 + 未归属 9 = 144
+段落 19 + 未归属 7 = 26
+```
+
+> 历史基线 59 是 0.2.x 时代只算单会话可见面的数；现在是 5 个 preset 的并集，所以更大。
+
+### 验证插件是否真的在跑：直接打 HTTP 路由
+
+比翻日志快，且能一次拿到全部关键读数：
+
+```powershell
+$j = (Invoke-WebRequest 'http://127.0.0.1:3080/workspace-gate/state' -UseBasicParsing).Content | ConvertFrom-Json
+$j.storePath; $j.groups.Count; $j.presetScopeCount
+```
+
+> 路由是 `auth: 'anonymous'`，不需要 token。
+> `storePath` 同时能回答「存储落在 `<profile>/data/` 还是别处」这个老问题。
+>
+> 注意 `cordis_inspect` 查不到 `workspaceGate` 服务是**正常的**——它由 `ctx.provide()` 提供，
+> 没有 typert schema，不进 inspect 目录。判断插件是否加载要看 `Tool.listTools` 里有没有 `workspace_gate`。
+
 ### 改名后必须同步的三处引用（v0.3.0 线上踩过）
 
 包名从 `dsh-workspace-gate` 改成 `@anicomig/dsh-workspace-gate` 时，**有三处**写的是包名，
@@ -297,7 +345,7 @@ v2 里 `mode` 是唯一决定行为的字段。`action=set` 悄悄把 `mode=all`
 
 ## 改代码的工作流
 
-1. **先跑基线**：`npm run check && npm test`，确认 95 个用例本来就是绿的。
+1. **先跑基线**：`npm run check && npm test`，确认 96 个用例本来就是绿的。
 2. **纯逻辑进 `policy.mjs`**，并在 `tests/policy.test.mjs` 补用例——这是本仓库测试的主战场。
 3. **改行为前先想清楚静默失败的样子**，见「约定 3」。
 4. **改完必须验证测试真的能抓住这个 bug**：把修复回退，确认对应用例变红。
@@ -313,6 +361,44 @@ v2 里 `mode` 是唯一决定行为的字段。`action=set` 悄悄把 `mode=all`
 2. 照 `docs/release-notes-v0.3.0.md` 的格式写 `docs/release-notes-v<ver>.md`（变更 / 行为差异 / 安装）
 3. `git tag -a v<ver>` → 推 tag → `gh release create v<ver> --notes-file docs/release-notes-v<ver>.md`
 4. `npm publish`（包名 `@anicomig/dsh-workspace-gate`）
+
+### npm publish 的两个实操细节
+
+**① 需要 OTP，会打印一个一次性链接**
+
+```
+Authenticate your account at:
+https://www.npmjs.com/auth/cli/<uuid>
+Press ENTER to open in the browser...
+```
+
+**这个链接必须由用户本人在浏览器打开**，agent 不要索取密码或 recovery code
+（recovery code 解决不了 OTP，而且会永久留在对话记录里）。
+在**前台终端**里跑 `npm publish` 用户能直接看到完整链接，是最省事的方式。
+
+**② 发布是异步的，`+ pkg@ver` 不代表 registry 已可见**
+
+终端打出 `+ @anicomig/dsh-workspace-gate@0.3.1` 之后，registry 可能还要约 **2 分钟**
+才查得到（日志里先出现 `PUT 202`，202 = 已接受）。**不要因为 `npm view` 返回 404
+就判定发布失败**，等一下再查：
+
+```powershell
+(Invoke-WebRequest 'https://registry.npmjs.org/@anicomig%2Fdsh-workspace-gate' -UseBasicParsing).Content
+```
+
+**③ 发完必须验证 tarball 内容，而不是只看版本号**
+
+`npm view version` 只能证明「发上去了」，证明不了「包内容对」。改名漏同步那类 bug
+只有在解包后才看得见：
+
+```powershell
+npm pack @anicomig/dsh-workspace-gate@<ver>
+tar -xzf anicomig-dsh-workspace-gate-<ver>.tgz
+# 核对这三处
+Get-Content package/cordis.patch.yml | Select-String "name: '@anicomig"
+Get-Content package/client.js        | Select-String "^  id: '@anicomig"
+(Get-Content package/package.json -Raw | ConvertFrom-Json).dsh.id   # 应仍是无作用域旧名
+```
 
 **npm 与 Git 两条安装路径并存**：
 
@@ -336,7 +422,10 @@ dsh plugin --profile <profile> add github:Anicomig/dsh-workspace-gate#<40位comm
 > ⚠️ 已发布的 `v0.1.1` / `v0.1.3` / `v0.2.0` 三份 release notes 里写的是 tag。
 > 那几条命令装上后不可更新。**v0.3.0 起已改为 40 位 commit**，别再退回 tag。
 
-## 与上游 PR #2 的关系
+## 与上游 PR #2 的关系（历史背景）
+
+> **自 v0.3.0 起本节只是背景**：本仓库已脱离 fork、放弃 0.2.x 兼容，
+> 不再计划跟随上游。除非有人要重新对齐上游，否则不需要看这节。
 
 上游 PR #2（`feat: 增加「按插件」的生效工作区规则`）与本插件是**互补而非冲突**：
 它加 `rules`（"这个插件只在哪几个工作区生效"），本仓库的修复加"启动时等清单"。
@@ -347,7 +436,7 @@ dsh plugin --profile <profile> add github:Anicomig/dsh-workspace-gate#<40位comm
 - 它的 `buildPlan(attempt > 0)` 会连带 `inventory(force)` 失效（重建约 3.5s），
   本仓库的做法只刷清单不碰 inventory，更省
 
-截至 v0.2.0，上游 `main` 仍停在 v0.1.1，PR #2 **尚未合入**（`git grep rules upstream/main` 无结果）。
+截至 v0.2.0，上游 `main` 仍停在 v0.1.1，PR #2 **尚未合入**。
 本仓库的 v2 存储改造（`global` + `workspaces`）也会让 PR #2 的 `rules` 需要重新对齐，
 合并前先按本仓库的三态策略重做一遍。
 
@@ -362,3 +451,25 @@ dsh plugin --profile <profile> add github:Anicomig/dsh-workspace-gate#<40位comm
 - 不要手工改 `workspace-gate.json` 后期待生效
 - 不要把 `follow` 改成继承父工作区（用户已确认的语义）
 - 不要给已发布的 tag 强行移动指针（会让已安装的人困惑）
+- **做「回退验证」时不要用 `git checkout -- <file>`**：它会把该文件里**所有**未提交改动
+  一起丢掉（v0.3.0 适配时就这样丢了 Task 2/3 的全部改动，只能重做）。
+  正确做法是先 `Copy-Item <file> <file>.bak`，验证完 `Move-Item` 回来。
+
+## 回退验证的正确姿势（工作流第 4 步的具体操作）
+
+「把修复回退、确认用例变红」是硬要求，但操作方式容易自伤：
+
+```powershell
+# ✅ 备份 → 改坏 → 跑测试 → 还原
+Copy-Item index.js index.js.bak -Force
+# ...把要验证的那段改回去...
+node --test --test-isolation=none "tests/*.test.mjs"
+Move-Item index.js.bak index.js -Force
+
+# ❌ 不要这样：会丢掉该文件所有未提交改动
+git checkout -- index.js
+```
+
+改坏时优先**按行号精确删除**（`Get-Content` → 过滤行 → `Set-Content`），
+不要用正则去匹配多行片段——换行符 `\r\n` / `\n` 不一致时正则静默不匹配，
+你会以为「回退了」其实文件没变，测试照绿，得出错误结论。

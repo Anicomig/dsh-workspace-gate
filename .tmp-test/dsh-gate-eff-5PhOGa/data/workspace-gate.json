@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "workspaces": {},
+  "assignments": {},
+  "global": {
+    "mode": "custom",
+    "hidden": [
+      "plugin:g",
+      "tool:t"
+    ]
+  }
+}
