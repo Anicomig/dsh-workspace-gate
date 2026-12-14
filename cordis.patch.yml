@@ -2,7 +2,11 @@
 #
 # 行写在组合包自己的 patch 里，而不是 profile 的 cordis.patch.yml，这样插件管理
 # 页面才寻址得到它、才能实时开关。关掉这一行 = 门控整体不生效，一切回到原生。
+#
+# ⚠️ `name` 必须是**包名**，不是 `dsh.id`。v0.3.0 起包名改成 @anicomig/ 作用域后，
+# 这里若仍写旧名 `dsh-workspace-gate`，Loader 按包名解析不到模块 → 该行静默不加载，
+# 插件整体失效且没有报错（`--dump-config` 也看不出问题，因为 bundle 本身没被跳过）。
 - insert:
     - id: workspace-gate
-      name: 'dsh-workspace-gate'
+      name: '@anicomig/dsh-workspace-gate'
       config: {}

@@ -10,8 +10,12 @@
  * 数据：Host 半用 webServer 自注册了 `/workspace-gate/state|apply|refresh`，
  * 这里同源 fetch。模块级 inject 只能写 ['slots']，可选服务一律 ctx.inject 晚绑定。
  */
+// ⚠️ 这里的 id 必须是**包名**，不是 dsh.id。DSH 的 client-modules 拿包名去
+// `factories.has(id)` 核对，写错会报：
+//   loaded without registering "<包名>" via __ModuleLoader__.load
+// 而且只在浏览器控制台可见，Host 侧一切正常 —— 又一个静默失效点。
 window.__ModuleLoader__.load({
-  id: 'dsh-workspace-gate',
+  id: '@anicomig/dsh-workspace-gate',
   factory(require) {
     const React = require('react');
     const h = React.createElement;
