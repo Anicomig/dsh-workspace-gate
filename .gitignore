@@ -9,3 +9,6 @@ probe*.cjs
 
 # 运行时产物：QQ Bot 插件在 profile 目录里生成的扩展 UI，不属于源码
 dshqqbot/
+
+# 本地存档报告（不进 git）
+.local-reports/
