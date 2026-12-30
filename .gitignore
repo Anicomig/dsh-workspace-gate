@@ -12,3 +12,12 @@ dshqqbot/
 
 # 本地存档报告（不进 git）
 .local-reports/
+
+# 本地测试临时目录（AGENTS.md 里的 Windows 沙箱跑法要求 TEMP/TMP 指到这里）
+.tmp-test/
+
+# 宿主创建的工作树目录（多分支并行开发用）
+.agents/
+
+# 本地打包产物（本地安装用，不进版本控制）
+*.tgz
