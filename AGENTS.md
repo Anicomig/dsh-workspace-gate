@@ -224,16 +224,13 @@ DSH 0.3.0 **删除了 `ctx.tools.schemas()`**（官方 `upgrade-guide/v0.2.3-alp
 **不要退回 `ctx.tools.getAll()`**：它返回的是根注册表条目（含 `execute` 等函数字段），
 token 估算会偏大；且在无根注册表时**抛** `ToolRegistryUnavailableError`，PTC 根下只有 `run_code`。
 
-**本机实测量级（web profile，2026-12-14）**——`inventoryToolCount` 若显著低于这个数，
-说明可见面读取退化，先看日志里有没有 `[workspace-gate] 读取可见面失败`：
+**本机实测量级（web profile）**——`inventoryToolCount` 若显著低于实际值，
+说明可见面读取退化，先看日志里有没有 `[workspace-gate] 读取可见面失败`。
+当前基线：28 个组 · 5 个 preset 作用域 · 169 个工具 · 26 个段落
+（量级会随插件与 preset 变化，以 `/workspace-gate/state` 为准）。
 
-```
-27 个插件组 · 5 个 preset 作用域
-工具 135 + 未归属 9 = 144
-段落 19 + 未归属 7 = 26
-```
-
-> 历史基线 59 是 0.2.x 时代只算单会话可见面的数；现在是 5 个 preset 的并集，所以更大。
+完整的工具/段落分组对应表见 `.local-reports/分组对应表.md`
+（本地存档，已被 `.gitignore` 排除，不进版本控制）。
 
 ### 验证插件是否真的在跑：直接打 HTTP 路由
 
