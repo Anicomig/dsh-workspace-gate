@@ -14,6 +14,7 @@ import {
   resolveHidden,
   sectionOwner,
   tokensOf,
+  workspaceDir,
   clearGlobal,
   withAssignments,
   withGlobal,
@@ -422,4 +423,55 @@ test('resolvePolicy：mode=custom 且 hidden 为空 → source=workspace，不�
   const r = resolvePolicy(store, 'D:\\A');
   assert.equal(r.source, 'workspace');
   assert.deepEqual(r.hidden, []);
+});
+
+/**
+ * DSH 0.4.0 起工作区不再记一个目录，改为拥有一个 environment
+ * （upgrade-guide/v0.4.0-alpha.1/workspace-environment）：
+ * `Workspace.path` 被移除，目录改从 `environments.mainDirectory(defaultEnvironmentId)` 读。
+ *
+ * 这个函数要在两个 DSH 版本上都能跑，所以两种形态都得认。
+ * 读不到就返回空串（fail-open）——调用方据此不干预，而不是抛错把会话弄挂。
+ */
+test('workspaceDir：0.4.0 形态（有 environment，无 path）从 environments 取目录', () => {
+  const registry = {
+    environments: {
+      mainDirectory(id) {
+        return id === 'env-1' ? 'D:\\Projects' : undefined;
+      },
+    },
+  };
+  assert.equal(workspaceDir({ defaultEnvironmentId: 'env-1' }, registry), 'D:\\Projects');
+});
+
+test('workspaceDir：0.3.x 形态（只有 path）照旧取 path', () => {
+  assert.equal(workspaceDir({ path: 'D:\\Legacy' }, undefined), 'D:\\Legacy');
+});
+
+test('workspaceDir：environment 读不到时回退 path', () => {
+  const registry = {
+    environments: {
+      mainDirectory() {
+        throw new Error('环境记录不存在');
+      },
+    },
+  };
+  assert.equal(workspaceDir({ defaultEnvironmentId: 'env-x', path: 'D:\\Fallback' }, registry), 'D:\\Fallback');
+});
+
+test('workspaceDir：mainDirectory 返回空串时也回退 path', () => {
+  const registry = { environments: { mainDirectory: () => '' } };
+  assert.equal(workspaceDir({ defaultEnvironmentId: 'env-1', path: 'D:\\Fallback' }, registry), 'D:\\Fallback');
+});
+
+test('workspaceDir：什么都读不到时返回空串而不是抛错（fail-open）', () => {
+  assert.equal(workspaceDir({ defaultEnvironmentId: 'env-1' }, undefined), '');
+  assert.equal(workspaceDir({}, undefined), '');
+  assert.equal(workspaceDir(null, undefined), '');
+  assert.equal(workspaceDir(undefined, undefined), '');
+});
+
+test('workspaceDir：registry 没有 environments 时不抛错', () => {
+  assert.equal(workspaceDir({ defaultEnvironmentId: 'env-1', path: 'D:\\P' }, {}), 'D:\\P');
+  assert.equal(workspaceDir({ defaultEnvironmentId: 'env-1' }, {}), '');
 });

@@ -20,7 +20,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const PLUGINS = [{ patchId: 'soul-md', moduleName: 'dsh-soul-md' }];
 
-function makeCtx({ delayMs, failTimes = 0, visibleTools = ['soul_md_status'], agentVisibleTools }) {
+function makeCtx({ delayMs, failTimes = 0, visibleTools = ['soul_md_status'], agentVisibleTools, workspaceRegistry }) {
   const handlers = new Map();
   const restricted = [];
   const services = new Map();
@@ -73,6 +73,9 @@ function makeCtx({ delayMs, failTimes = 0, visibleTools = ['soul_md_status'], ag
       }
       if (service === 'agentPresets') {
         return { list: async () => [], acquireScope: async () => ({}) };
+      }
+      if (service === 'workspaceRegistry') {
+        return workspaceRegistry;
       }
       return undefined;
     },
@@ -348,4 +351,79 @@ test('配了隐藏但工具不在 agent 可见面时：不 restrict，且必须�
   assert.deepEqual(restricted, [], '名字不在可见面时不应调用 restrict');
   assert.ok(warnings.length >= 1, '配了却没生效必须告警，不能静默');
   assert.match(warnings.join('\n'), /无法门控|没有一条命中/, '告警要说明为什么没生效');
+});
+
+/**
+ * DSH 0.4.0 的工作区形态（upgrade-guide/v0.4.0-alpha.1/workspace-environment）：
+ *
+ * 工作区不再记一个目录，改为拥有一个 environment —— `Workspace.path` 被移除，
+ * 目录改从 `registry.environments.mainDirectory(defaultEnvironmentId)` 读。
+ *
+ * 旧代码读 `ws.path`，在 0.4.0 上拿到的是 `undefined`。它不报错、不崩溃，
+ * 只是让界面上「DSH 工作区」列表整个变空、cwd 兜底反查失效 ——
+ * 正是本插件最怕的「静默失效」形态。
+ */
+const registry040 = (dir = 'D:\\Projects') => ({
+  list: () => [{ id: 'w1', title: '工作区一', defaultEnvironmentId: 'env-1', sessionIds: ['s1'] }],
+  environments: {
+    mainDirectory: (id) => (id === 'env-1' ? dir : undefined),
+  },
+});
+
+test('0.4.0 形态的 workspaceRegistry：state() 的 dirs 能列出工作区目录', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-gate-'));
+  process.env.DSH_PROFILE_DIR = root;
+  mkdirSync(join(root, 'data'), { recursive: true });
+  writeFileSync(join(root, 'data', 'workspace-gate.json'), JSON.stringify({ version: 2, workspaces: {}, assignments: {} }), 'utf8');
+
+  const { apply } = await import('../index.js');
+  const harness = makeCtx({ delayMs: 5, workspaceRegistry: registry040() });
+  apply(harness.ctx);
+
+  const snapshot = await harness.ctx.get('workspaceGate').state();
+  const dir = snapshot.dirs.find((d) => d.key === 'd:/projects');
+  assert.ok(dir, '0.4.0 形态下工作区目录应当能列出来（Workspace.path 已移除）');
+  assert.equal(dir.path, 'D:\\Projects');
+  assert.equal(dir.title, '工作区一');
+  assert.equal(dir.sessions, 1);
+});
+
+test('0.4.0 形态：探测不到 cwd 时靠工作区反查仍能门控', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-gate-'));
+  process.env.DSH_PROFILE_DIR = root;
+  mkdirSync(join(root, 'data'), { recursive: true });
+  writeFileSync(
+    join(root, 'data', 'workspace-gate.json'),
+    JSON.stringify({ version: 2, workspaces: { 'd:\\projects': { mode: 'custom', hidden: ['plugin:soul-md'] } }, assignments: {} }),
+    'utf8',
+  );
+
+  const { apply } = await import('../index.js');
+  const harness = makeCtx({ delayMs: 5, workspaceRegistry: registry040() });
+  apply(harness.ctx);
+
+  // agent 没有 cwd —— 只能靠工作区注册表反查（0.4.0 下这条路读的是 environment）。
+  const restricted = [];
+  await harness.emit('agent/created', { agent: makeAgent('s1', undefined, restricted) });
+
+  assert.deepEqual(restricted, ['soul_md_status'], '工作区反查失败会让门控静默失效');
+});
+
+test('0.3.x 形态的 workspaceRegistry（只有 path）同样能列出目录', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-gate-'));
+  process.env.DSH_PROFILE_DIR = root;
+  mkdirSync(join(root, 'data'), { recursive: true });
+  writeFileSync(join(root, 'data', 'workspace-gate.json'), JSON.stringify({ version: 2, workspaces: {}, assignments: {} }), 'utf8');
+
+  const { apply } = await import('../index.js');
+  const harness = makeCtx({
+    delayMs: 5,
+    workspaceRegistry: { list: () => [{ id: 'w1', title: '旧工作区', path: 'D:\\Legacy', sessionIds: [] }] },
+  });
+  apply(harness.ctx);
+
+  const snapshot = await harness.ctx.get('workspaceGate').state();
+  const dir = snapshot.dirs.find((d) => d.key === 'd:/legacy');
+  assert.ok(dir, '0.3.x 形态下工作区目录也应当能列出来');
+  assert.equal(dir.path, 'D:\\Legacy');
 });

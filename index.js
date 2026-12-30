@@ -33,6 +33,7 @@ import {
   normalizeStore,
   resolveHidden,
   resolvePolicy,
+  workspaceDir,
   WORKSPACE_MODES,
   clearGlobal,
   withAssignments,
@@ -270,7 +271,9 @@ function agentCwd(ctx, agent) {
     const id = agent?.id;
     for (const ws of registry?.list?.() ?? []) {
       if (Array.isArray(ws?.sessionIds) && id && ws.sessionIds.includes(id)) {
-        if (typeof ws.path === 'string' && ws.path) return ws.path;
+        // DSH 0.4.0 起 Workspace.path 被移除，目录改从 environment 读（见 workspaceDir）。
+        const dir = workspaceDir(ws, registry);
+        if (dir) return dir;
       }
     }
   } catch {
@@ -801,11 +804,13 @@ export function apply(ctx) {
     try {
       const registry = get('workspaceRegistry');
       for (const ws of registry?.list?.() ?? []) {
-        const key = normalizeDir(ws?.path);
+        // DSH 0.4.0 起 Workspace.path 被移除，目录改从 environment 读（见 workspaceDir）。
+        const path = workspaceDir(ws, registry);
+        const key = normalizeDir(path);
         if (!key) continue;
         dirs.set(key, {
           key,
-          path: ws.path,
+          path,
           title: String(ws.title ?? ''),
           source: 'workspace',
           sessions: Array.isArray(ws.sessionIds) ? ws.sessionIds.length : 0,
