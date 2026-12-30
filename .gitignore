@@ -9,3 +9,9 @@ probe*.cjs
 
 # 运行时产物：QQ Bot 插件在 profile 目录里生成的扩展 UI，不属于源码
 dshqqbot/
+
+# 本地测试临时目录（AGENTS.md 里的 Windows 沙箱跑法要求 TEMP/TMP 指到这里）
+.tmp-test/
+
+# 宿主创建的工作树目录（多分支并行开发用）
+.agents/
