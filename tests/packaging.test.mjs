@@ -53,6 +53,51 @@ test('cordis.patch.yml 的 name 必须等于 package.json 的包名', () => {
   }
 });
 
+/**
+ * `engines.dsh` 的版本范围必须同时覆盖 0.3.x 与 0.4.x。
+ *
+ * 这里有一个真实的 SemVer 陷阱（node-semver 的预发布规则）：
+ *
+ *   带预发布标签的版本，只有当范围里存在**同一个 [major, minor, patch] 元组**
+ *   且带预发布标签的比较器时，才会被范围接受。
+ *
+ * `0.4.0-rc.1` 的元组是 (0,4,0)，而 `>=0.3.0-rc.1` 的元组是 (0,3,0) —— 对不上。
+ * 于是「只把上限从 0.4.0-0 放宽到 0.5.0-0」这种天真改法：
+ *
+ *   >=0.3.0-rc.1 <0.5.0-0   →  0.4.0-rc.1 不通过（rc 阶段直接被拒）
+ *                            →  0.4.0      通过（正式版反而能用）
+ *
+ * 正式版能过、rc 阶段不能过，会让人误以为「已经改好了」，直到下一次 rc 才暴露。
+ * 所以范围必须写成两段并集。
+ *
+ * 这里不依赖 semver 包做断言：只做范围字符串的形状检查，
+ * 真正的匹配由 DSH 的 plugin-manager 决定（它用 semver.satisfies）。
+ */
+test('engines.dsh 必须同时覆盖 0.3.x 与 0.4.x，且 0.4.0-rc.1 要能通过', () => {
+  const range = pkg.engines?.dsh;
+  assert.ok(range, 'package.json 必须声明 engines.dsh');
+
+  // 两段并集：缺了 0.4 那一段，0.4.0 上插件会被整条拒绝（incompatible-version）。
+  assert.match(
+    range,
+    />=\s*0\.3\.0-rc\.1\s*<\s*0\.4\.0-0/,
+    'engines.dsh 必须保留 0.3.x 那一段',
+  );
+  assert.match(
+    range,
+    />=\s*0\.4\.0-rc\.1\s*<\s*0\.5\.0-0/,
+    'engines.dsh 必须有 0.4.x 那一段，且下界必须带 -rc.1 后缀（否则 rc 阶段被拒）',
+  );
+  assert.match(range, /\|\|/, 'engines.dsh 必须写成两段并集；只放宽上限会让 0.4.0-rc.1 仍被拒');
+
+  // 上界不能超过 0.5：0.5 的破坏性变更还没核对过，不该假装支持。
+  assert.doesNotMatch(
+    range,
+    />=\s*0\.4\.0-rc\.1\s*<\s*0\.6/,
+    'engines.dsh 不该声明支持未核对过的 0.5.x',
+  );
+});
+
 test('dsh.id 与包名解耦：改包名不能动 dsh.id', () => {
   // dsh.id 是 profile 里 bundle 的标识，与 npm 包名无关。
   // 跟着包名一起改会让已装用户出现「旧 bundle 与新 bundle 并存」的重复行。
